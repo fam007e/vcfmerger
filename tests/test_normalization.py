@@ -1,3 +1,6 @@
+"""Phone and email normalization."""
+
+
 def test_normalize_phone(merger):
     """Test phone number normalization logic."""
     assert merger.normalize_phone("+1234567890") == "+1234567890"

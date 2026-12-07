@@ -36,4 +36,4 @@ jobs:
         run: mypy vcf_merger.py
 
       - name: Run Pylint
-        run: pylint vcf_merger.py
+        run: pylint vcf_merger.py tests/*.py

@@ -91,6 +91,9 @@ extend-exclude = '''
 )/
 '''
 
+[tool.pylint.main]
+source-roots = ["."]
+
 [tool.pylint.messages_control]
 max-line-length = 88
 disable = [
