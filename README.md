@@ -1,7 +1,7 @@
 # VCF Contact Merger
 
-[![PyPI](https://img.shields.io/pypi/v/vcf-merger.svg)](https://pypi.org/project/vcf-merger/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org)
+![PyPI Implementation](https://img.shields.io/pypi/implementation/vcf-merger)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Merge and deduplicate VCF (vCard) contact files. Pure Python standard library, no dependencies.
