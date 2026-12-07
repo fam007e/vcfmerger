@@ -5,8 +5,18 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  lint:
+    uses: ./.github/workflows/lint.yml
+
   build-binaries:
+    needs: [test, lint]
     name: Build Binary for ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -17,6 +27,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@v7
@@ -47,7 +59,7 @@ jobs:
         pyinstaller --name ${{ steps.binary_name.outputs.name }} \
                     --onefile \
                     --console \
-                    merge_script.py
+                    vcf_merger.py
 
     - name: Upload artifact
       uses: actions/upload-artifact@v7
@@ -57,9 +69,12 @@ jobs:
 
   build-package:
     name: Build Python Package
+    needs: [test, lint]
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # setuptools_scm needs tags to compute the version
     - name: Set up Python
       uses: actions/setup-python@v7
       with:

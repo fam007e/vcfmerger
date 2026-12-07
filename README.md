@@ -1,279 +1,87 @@
 # VCF Contact Merger
 
-A powerful Python utility to merge and deduplicate VCF (vCard) contact files with intelligent duplicate detection and property merging.
-
-[![Python Version](https://img.shields.io/badge/python-3.6+-blue.svg)](https://python.org)
+[![PyPI](https://img.shields.io/pypi/v/vcf-merger.svg)](https://pypi.org/project/vcf-merger/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Code Quality](https://img.shields.io/badge/pylint-10/10-brightgreen.svg)](https://pylint.org)
 
-## Features
+Merge and deduplicate VCF (vCard) contact files. Pure Python standard library, no dependencies.
 
-- **Smart Duplicate Detection**: Identifies duplicates based on normalized names, phone numbers, and email addresses
-- **Intelligent Property Merging**: Combines contact information from multiple sources while preserving all data
-- **Robust File Handling**: Supports various VCF formats and handles encoding issues gracefully
-- **Command-Line Interface**: Easy-to-use CLI for batch processing multiple contact files
-- **Zero Dependencies**: Uses only Python standard library - no external packages required
-- **Cross-Platform**: Works on Windows, macOS, and Linux
-- **High Code Quality**: Pylint score of 10/10 with comprehensive type hints and documentation
-
-## Installation
-
-### From Source
+## Install
 
 ```bash
-git clone https://github.com/fam007e/VCFmerger.git
-cd VCFmerger
-pip install -e .
+pip install vcf-merger
 ```
 
-### Direct Download
+Or run the single file directly:
 
 ```bash
-wget https://raw.githubusercontent.com/fam007e/VCFmerger/main/merge_script.py
-python3 merge_script.py output.vcf input1.vcf input2.vcf
+wget https://raw.githubusercontent.com/fam007e/VCFmerger/main/vcf_merger.py
+python3 vcf_merger.py merged.vcf a.vcf b.vcf
 ```
 
 ## Usage
 
-### Command Line Interface
-
-After installation, you can use the `vcf-merge` command:
-
 ```bash
-# Basic usage
-vcf-merge merged_contacts.vcf contacts1.vcf contacts2.vcf contacts3.vcf
-
-# Merge multiple backup files
-vcf-merge all_contacts.vcf backup1.vcf backup2.vcf export.vcf
+vcf-merge merged.vcf contacts1.vcf contacts2.vcf backup.vcf
 ```
 
-### Direct Script Usage
+| Option | Effect |
+|---|---|
+| `-v` / `-vv` | progress and summary / also log contact names (private data) |
+| `--skip-unreadable` | skip unreadable inputs instead of aborting |
+| `--version` | print version |
 
-```bash
-python3 merge_script.py output.vcf input1.vcf input2.vcf [additional_files...]
-```
+Exit codes: `0` success, `1` unreadable input / nothing to write / write error, `2` output path is also an input. Nothing is written on failure, and the output file is replaced atomically.
 
 ### Python API
 
 ```python
-from merge_script import VCFMerger
+from vcf_merger import VCFMerger, read_vcf_files
 
-# Create merger instance
-merger = VCFMerger()
-
-# Read VCF files
-with open('contacts1.vcf', 'r') as f1, open('contacts2.vcf', 'r') as f2:
-    vcf_contents = [f1.read(), f2.read()]
-
-# Merge contacts
-merged_vcf = merger.merge_vcfs(vcf_contents)
-
-# Write result
-with open('merged.vcf', 'w') as output:
-    output.write(merged_vcf)
+merged = VCFMerger().merge_vcfs(read_vcf_files(["a.vcf", "b.vcf"]))
+with open("merged.vcf", "w", encoding="utf-8", newline="") as out:
+    out.write(merged)
 ```
 
-## How It Works
+`merge_script` (the old module name) still works but is deprecated.
 
-### Duplicate Detection Algorithm
+## How contacts are matched
 
-The merger uses a sophisticated key-based approach to identify duplicates:
+Two contacts are the same person when **either**:
 
-1. **Name Normalization**: Converts full names (FN) and structured names (N) to lowercase
-2. **Phone Number Normalization**: Strips formatting, keeping only digits and '+' prefix
-3. **Email Normalization**: Converts email addresses to lowercase
-4. **Composite Key**: Creates unique keys from normalized names, phone sets, and email sets
+1. they share a phone number or email address **and** their names are compatible (equal, one is empty, or one is a word-subset of the other, e.g. `John` / `John Doe`); **or**
+2. they have the same name and at least one of them has no phone or email.
 
-### Property Merging Strategy
+Everything else stays separate, so a weak match never discards a contact. In particular: the same name with different phones stays two contacts, the same phone with clearly different names stays two contacts, and contacts with no name, phone or email are only merged when their content is identical.
 
-- **Single-Value Properties**: Later-processed files take priority (FN, N, ORG, TITLE, etc.)
-- **Multi-Value Properties**: All values are preserved and combined (TEL, EMAIL, URL, ADR)
-- **Special Handling**: PHOTO properties and quoted-printable encoding are handled correctly
+- **Phones** are compared by their last 9 digits after removing `tel:`, punctuation and `+`/`00` prefixes, so `+1 (555) 123-4567` equals `555-123-4567`.
+- **Emails** are compared case-insensitively.
+- **Names** come from `FN`, else `N` (given + family), else `ORG`; comparison ignores case, commas and extra spaces.
 
-### Supported VCF Properties
+## How contacts are merged
 
-- **Names**: FN (Full Name), N (Structured Name)
-- **Contact Info**: TEL (Phone), EMAIL, URL
-- **Organization**: ORG, TITLE
-- **Address**: ADR (Address)
-- **Media**: PHOTO (with multi-line support)
-- **Metadata**: VERSION and custom properties
+- `TEL`, `EMAIL`, `URL`, `ADR`, `ORG`, `TITLE` and other properties are unioned and deduplicated.
+- `FN`, `N` and `PHOTO` take the value from the later input file.
+- Output is **vCard 3.0, UTF-8, CRLF**, with lines folded at 75 octets, sorted deterministically (the same input contacts always give the same output, regardless of file order).
+- vCard 2.1 quoted-printable values are decoded (including soft line breaks and `CHARSET=`) and written as plain UTF-8. Bare 2.1 parameters (`TEL;CELL`) become `TYPE=`.
+- Apple-style grouped properties (`item1.TEL` + `item1.X-ABLabel`) are supported; the label becomes a `TYPE`.
+- vCard 4.0 input is accepted and written as 3.0; `data:` URI photos are converted. 4.0-only properties pass through unchanged.
 
-## Examples
+### Encodings
 
-### Example 1: Basic Merging
-
-**Input files:**
-
-`contacts1.vcf`:
-```
-BEGIN:VCARD
-VERSION:3.0
-FN:John Doe
-TEL:+1234567890
-EMAIL:john@example.com
-END:VCARD
-```
-
-`contacts2.vcf`:
-```
-BEGIN:VCARD
-VERSION:3.0
-FN:John Doe
-TEL:+1234567890
-EMAIL:john.doe@work.com
-ORG:Acme Corp
-END:VCARD
-```
-
-**Command:**
-```bash
-vcf-merge merged.vcf contacts1.vcf contacts2.vcf
-```
-
-**Result:** Single contact with both email addresses and organization information.
-
-### Example 2: Phone Number Normalization
-
-These contacts will be detected as duplicates:
-- `TEL:+1 (555) 123-4567`
-- `TEL:+15551234567`
-- `TEL:555.123.4567`
-
-All normalize to `+15551234567`.
+Input files are decoded from a BOM (UTF-8/16/32), else strict UTF-8, else Windows-1252, else Latin-1. Characters are never dropped; a warning is logged when a file is not UTF-8.
 
 ## Development
 
-### Prerequisites
-
-- Python 3.6 or later
-- Git
-
-### Setting Up Development Environment
-
 ```bash
-# Clone the repository
-git clone https://github.com/fam007e/VCFmerger.git
-cd VCFmerger
-
-# Install in development mode with dev dependencies
+git clone https://github.com/fam007e/VCFmerger.git && cd VCFmerger
 pip install -e .[dev]
-
-# Run tests
-pytest
-
-# Check code quality
-pylint merge_script.py
-
-# Format code
-black merge_script.py
+pytest --cov=vcf_merger
+black --check . && ruff check . && mypy vcf_merger.py && pylint vcf_merger.py
 ```
 
-### Running Tests
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=merge_script
-
-# Run specific test
-pytest test_*.py
-```
-
-### Code Quality
-
-The project maintains high code quality standards:
-
-```bash
-# Pylint check (should score 10/10)
-pylint merge_script.py
-
-# Type checking
-mypy merge_script.py
-
-# Code formatting
-black merge_script.py --check
-```
-
-## File Structure
-
-```
-VCFmerger/
-├── merge_script.py          # Main merger script
-├── setup.py                 # Package installation script (legacy)
-├── pyproject.toml          # Modern Python project configuration
-├── __init__.py             # Package initialization
-├── README.md               # This file
-├── LICENSE                 # MIT License
-├── requirements.txt        # Runtime dependencies (empty - no deps)
-├── .gitignore             # Git ignore rules
-└── tests/                 # Test files (if any)
-    ├── test_*.py          # Test modules
-    └── sample_data/       # Test data files
-        ├── contacts1.vcf
-        └── contacts2.vcf
-```
-
-## Contributing
-
-Contributions are welcome! We value your input and want to make contributing to this project as easy and transparent as possible.
-
-Please read our [Contributing Guidelines](CONTRIBUTING.md) for details on our code of conduct, and the process for submitting pull requests to us.
-
-### Community Standards
-
-- **Code of Conduct**: We are committed to providing a friendly, safe and welcoming environment for all. Please read and respect our [Code of Conduct](CODE_OF_CONDUCT.md).
-- **Security**: If you discover a security vulnerability, please see our [Security Policy](SECURITY.md) for reporting instructions.
-
-## Troubleshooting
-
-### Common Issues
-
-**Issue**: "No valid input VCF files found"
-- **Solution**: Check file paths and ensure VCF files contain valid vCard data
-
-**Issue**: Encoding errors with special characters
-- **Solution**: The script handles UTF-8 with error handling, but ensure your VCF files are properly encoded
-
-**Issue**: Large files processing slowly
-- **Solution**: The script processes files sequentially; consider splitting very large files
-
-### Getting Help
-
-- **Issues**: Report bugs and request features on [GitHub Issues](https://github.com/fam007e/VCFmerger/issues)
-- **Discussions**: Join discussions on [GitHub Discussions](https://github.com/fam007e/VCFmerger/discussions)
-- **Email**: Contact the maintainer at [vcfmerger mail](mailto:faisalmoshiur+vcfmerger@gmail.com)
-
-## Changelog
-
-### Version 1.0.0 (Initial Release)
-- Smart duplicate detection based on names, phones, and emails
-- Intelligent property merging with priority handling
-- Command-line interface with multiple input support
-- Python API for programmatic usage
-- Comprehensive error handling and logging
-- Cross-platform compatibility
-- Zero external dependencies
-- 10/10 pylint score with full type hints
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [RELEASE.md](RELEASE.md).
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- Inspired by the need to merge contact backups from multiple sources
-- Built with Python's robust standard library
-- Thanks to the open-source community for feedback and contributions
-
-## Author
-
-**Faisal Ahmed Moshiur**
-- GitHub: [@fam007e](https://github.com/fam007e)
-- Email: [vcfmerger mail](mailto:faisalmoshiur+vcfmerger@gmail.com)
-
----
-
-⭐ **Star this repository if you find it useful!** ⭐
+MIT, see [LICENSE](LICENSE). Author: Faisal Ahmed Moshiur ([@fam007e](https://github.com/fam007e)).

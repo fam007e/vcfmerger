@@ -1,71 +1,156 @@
-def test_deduplication_key(merger):
-    """Test that similar contacts generate compatible keys."""
-    # Contact 1
-    props1 = {
-        "FN": "John Doe",
-        "N": None,
-        "TEL": {("123456", "TEL:123456")},
-        "EMAIL": {("john@example.com", "EMAIL:john@example.com")},
-    }
-    key1 = merger._get_contact_key(props1)
+"""Matching and merging semantics."""
 
-    # Contact 2 (Same name, different phone format but same digits)
-    props2 = {
-        "FN": "JOHN DOE",
-        "N": None,
-        "TEL": {("123456", "TEL:(123) 456")},
-        "EMAIL": set(),
-    }
-    key2 = merger._get_contact_key(props2)
+import itertools
 
-    # Should NOT match exactly because keys include all phones/emails
-    # But let's verify the components
-    assert key1[0] == "john doe"
-    assert key2[0] == "john doe"
+from vcf_merger import VCFMerger
 
 
-def test_merge_logic_simple(merger):
-    """Test merging strictly duplicate contacts via the main merge method."""
-    vcf1 = """BEGIN:VCARD
-VERSION:3.0
-FN:Alice
-TEL:111111
-END:VCARD"""
-
-    vcf2 = """BEGIN:VCARD
-VERSION:3.0
-FN:Alice
-EMAIL:alice@example.com
-END:VCARD"""
-
-    # These should merge because FN matches (and no conflicting phones/emails to distinguish)
-    # Note: Logic depends on _get_contact_key.
-    # Current implementation: key = (normalized_fn, frozenset(tels), frozenset(emails))
-    # If sets differ, keys differ -> NO MERGE by default implementation unless logic is fuzzy?
-    # Checking source:
-    # key = (normalized_fn, normalized_tels, normalized_emails)
-    # So if one has email and one doesn't, they are DIFFERENT contacts.
-
-    merged = merger.merge_vcfs([vcf1, vcf2])
-
-    # Expectation: 2 separate contacts because one has email and one doesn't
-    # This reveals strict deduplication logic.
-    assert "TEL:111111" in merged
-    assert "EMAIL:alice@example.com" in merged
-    # Should appear twice?
-    assert merged.count("BEGIN:VCARD") == 2
+def card(body: str, version: str = "3.0") -> str:
+    return f"BEGIN:VCARD\nVERSION:{version}\n{body}\nEND:VCARD"
 
 
-def test_merge_exact_duplicate(merger):
-    """Test merging exact duplicates."""
-    vcf = """BEGIN:VCARD
-VERSION:3.0
-FN:Bob
-TEL:222222
-END:VCARD"""
+def merge(*cards: str) -> str:
+    return VCFMerger().merge_vcfs(list(cards))
 
-    merged = merger.merge_vcfs([vcf, vcf])
 
-    # Should be 1 contact
-    assert merged.count("BEGIN:VCARD") == 1
-    assert "TEL:222222" in merged
+def count(output: str) -> int:
+    return output.count("BEGIN:VCARD")
+
+
+def test_exact_duplicate_collapses():
+    c = card("FN:Bob\nTEL:222222")
+    assert count(merge(c, c)) == 1
+
+
+def test_shared_phone_different_email_merges():
+    """README example 1."""
+    out = merge(
+        card("FN:John Doe\nTEL:+1234567890\nEMAIL:john@example.com"),
+        card("FN:John Doe\nTEL:+1234567890\nEMAIL:john.doe@work.com\nORG:Acme Corp"),
+    )
+    assert count(out) == 1
+    assert "EMAIL:john@example.com" in out
+    assert "EMAIL:john.doe@work.com" in out
+    assert "ORG:Acme Corp" in out
+
+
+def test_phone_formats_match_across_country_code():
+    out = merge(card("FN:Jane\nTEL:+1 555 123 4567"), card("FN:Jane\nTEL:555-123-4567"))
+    assert count(out) == 1
+    assert out.count("TEL") == 1
+
+
+def test_same_number_different_formatting_kept_once():
+    out = merge(
+        card("FN:B\nTEL;TYPE=CELL:+1 (555) 000-1111"),
+        card("FN:B\nTEL;TYPE=CELL:+15550001111"),
+    )
+    assert out.count("TEL") == 1
+
+
+def test_name_only_contact_merges_into_named_contact():
+    out = merge(card("FN:Alice\nTEL:111111"), card("FN:Alice\nORG:Acme"))
+    assert count(out) == 1
+    assert "TEL:111111" in out and "ORG:Acme" in out
+
+
+def test_same_name_phone_only_vs_email_only_stay_separate():
+    """Disjoint identifiers could be two different people."""
+    out = merge(card("FN:Alice\nTEL:111111"), card("FN:Alice\nEMAIL:a@example.com"))
+    assert count(out) == 2
+
+
+def test_same_name_disjoint_identifiers_stay_separate():
+    out = merge(card("FN:Sam Lee\nTEL:1111111"), card("FN:Sam Lee\nTEL:2222222"))
+    assert count(out) == 2
+
+
+def test_shared_phone_but_different_names_stay_separate():
+    out = merge(
+        card("FN:John Smith\nTEL:5551234567"), card("FN:Jane Smith\nTEL:5551234567")
+    )
+    assert count(out) == 2
+
+
+def test_name_subset_with_shared_phone_merges():
+    out = merge(card("FN:John\nTEL:5551234567"), card("FN:John Doe\nTEL:5551234567"))
+    assert count(out) == 1
+
+
+def test_n_only_matches_fn():
+    out = merge(
+        card("N:Doe;John;;;\nTEL:5551234567"), card("FN:John Doe\nTEL:5551234567")
+    )
+    assert count(out) == 1
+
+
+def test_nameless_contacts_are_never_collapsed():
+    out = merge(card("ORG:Acme"), card("ORG:Globex"), card("NOTE:hello"))
+    assert count(out) == 3
+    assert "Acme" in out and "Globex" in out and "NOTE:hello" in out
+
+
+def test_identical_anonymous_contacts_dedupe():
+    assert count(merge(card("NOTE:x"), card("NOTE:x"))) == 1
+
+
+def test_differing_org_and_title_are_both_kept():
+    out = merge(
+        card("FN:A\nTEL:1234567\nORG:Old Co\nTITLE:Eng"),
+        card("FN:A\nTEL:1234567\nORG:New Co"),
+    )
+    assert "ORG:Old Co" in out and "ORG:New Co" in out and "TITLE:Eng" in out
+
+
+def test_later_file_wins_for_fn_and_photo():
+    out = merge(
+        card("FN:John\nTEL:1234567\nPHOTO;ENCODING=b;TYPE=JPEG:OLD"),
+        card("FN:John Doe\nTEL:1234567\nPHOTO;ENCODING=b;TYPE=JPEG:NEW"),
+    )
+    assert count(out) == 1
+    assert "FN:John Doe" in out and "FN:John\r\n" not in out
+    assert ":NEW" in out and ":OLD" not in out
+
+
+def test_bridge_contact_joins_two_clusters():
+    out = merge(
+        card("FN:Pat\nTEL:1111111"),
+        card("FN:Pat\nEMAIL:pat@example.com"),  # joins first via name-only match
+        card("FN:Pat\nTEL:1111111\nEMAIL:pat@example.com"),
+    )
+    assert count(out) == 1
+
+
+def test_output_is_input_order_independent():
+    cards = [card(f"FN:Same\nTEL:{i}{i}{i}{i}{i}{i}{i}") for i in range(5)]
+    outputs = {merge(*perm) for perm in itertools.permutations(cards)}
+    assert len(outputs) == 1
+
+
+def test_output_format():
+    out = merge(card("FN:E\nTEL:1234567"))
+    assert out.startswith("BEGIN:VCARD\r\nVERSION:3.0\r\n")
+    assert out.endswith("END:VCARD\r\n")
+    assert "\n" not in out.replace("\r\n", "")
+
+
+def test_vcard4_input_is_emitted_as_3_0():
+    out = merge(
+        "BEGIN:VCARD\nVERSION:4.0\nFN:V\nTEL;VALUE=uri:tel:+1-555-0100\nEND:VCARD"
+    )
+    assert "VERSION:3.0" in out and "VERSION:4.0" not in out
+
+
+def test_missing_fn_is_synthesised():
+    out = merge("BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;;\nEND:VCARD")
+    assert "FN:Jane Doe" in out
+
+
+def test_long_lines_are_folded_to_75_octets():
+    out = merge(card("FN:L\nNOTE:" + "é" * 100))
+    for line in out.split("\r\n"):
+        assert len(line.encode()) <= 75
+
+
+def test_no_cards_gives_empty_output():
+    assert merge("nothing here") == ""
