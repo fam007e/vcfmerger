@@ -45,8 +45,8 @@ This section guides you through submitting an enhancement suggestion, including 
 
 ```bash
 # Clone the repository
-git clone https://github.com/fam007e/VCFmerger.git
-cd VCFmerger
+git clone https://github.com/fam007e/vcfmerger.git
+cd vcfmerger
 
 # Install in development mode with dev dependencies
 pip install -e .[dev]
@@ -58,19 +58,19 @@ This project maintains high code quality standards. Before submitting a PR, plea
 
 1.  **Pylint**: Your code should score 10/10.
     ```bash
-    pylint merge_script.py
+    pylint vcf_merger.py
     ```
 2.  **Formatting**: We use `black` for code formatting.
     ```bash
-    black merge_script.py
+    black vcf_merger.py
     ```
 3.  **Type Checking**: We use `mypy` for static type checking.
     ```bash
-    mypy merge_script.py
+    mypy vcf_merger.py
     ```
 4.  **Linting**: We use `ruff` for fast linting.
     ```bash
-    ruff check merge_script.py
+    ruff check vcf_merger.py
     ```
 
 ### Running Tests
@@ -80,7 +80,7 @@ This project maintains high code quality standards. Before submitting a PR, plea
 pytest
 
 # Run with coverage
-pytest --cov=merge_script
+pytest --cov=vcf_merger
 
 # Run specific test
 pytest test_*.py

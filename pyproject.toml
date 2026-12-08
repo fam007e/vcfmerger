@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm>=6.2"]
+requires = ["setuptools>=64", "wheel", "setuptools_scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -16,7 +16,7 @@ maintainers = [
 ]
 keywords = ["vcf", "vcard", "contacts", "merge", "deduplicate", "backup", "phonebook", "addressbook"]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
@@ -25,18 +25,18 @@ classifiers = [
     "Topic :: System :: Archiving :: Backup",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
     "Operating System :: POSIX",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: MacOS",
     "Environment :: Console",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
@@ -55,26 +55,26 @@ test = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fam007e/VCFmerger"
-Documentation = "https://github.com/fam007e/VCFmerger/blob/main/README.md"
-Repository = "https://github.com/fam007e/VCFmerger.git"
-"Bug Tracker" = "https://github.com/fam007e/VCFmerger/issues"
-Changelog = "https://github.com/fam007e/VCFmerger/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/fam007e/vcfmerger"
+Documentation = "https://github.com/fam007e/vcfmerger/blob/main/README.md"
+Repository = "https://github.com/fam007e/vcfmerger.git"
+"Bug Tracker" = "https://github.com/fam007e/vcfmerger/issues"
+Changelog = "https://github.com/fam007e/vcfmerger/blob/main/CHANGELOG.md"
 
 [project.scripts]
-vcf-merge = "merge_script:main"
-vcf-merger = "merge_script:main"
+vcf-merge = "vcf_merger:main"
+vcf-merger = "vcf_merger:main"
 
 [tool.setuptools]
 # For flat structure, use py-modules instead of packages.find
-py-modules = ["merge_script"]
+py-modules = ["vcf_merger", "merge_script"]
 
 [tool.setuptools_scm]
-write_to = "_version.py"
+version_file = "_version.py"
 
 [tool.black]
 line-length = 88
-target-version = ['py39']
+target-version = ['py310']
 include = '\.pyi?$'
 extend-exclude = '''
 /(
@@ -91,6 +91,9 @@ extend-exclude = '''
 )/
 '''
 
+[tool.pylint.main]
+source-roots = ["."]
+
 [tool.pylint.messages_control]
 max-line-length = 88
 disable = [
@@ -98,7 +101,7 @@ disable = [
 ]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -107,11 +110,12 @@ exclude = ["build/"]
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = "-ra -q --strict-markers"
-testpaths = ["."]  # Test in root directory since it's flat structure
+testpaths = ["tests"]
+pythonpath = ["."]
 python_files = ["test_*.py", "*_test.py"]
 
 [tool.coverage.run]
-source = ["merge_script"]
+source = ["vcf_merger"]
 
 [tool.coverage.report]
 exclude_lines = [
@@ -123,7 +127,7 @@ exclude_lines = [
 
 [tool.ruff]
 line-length = 88
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = [
@@ -142,4 +146,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["F401"]
+"merge_script.py" = ["F401", "F403"]

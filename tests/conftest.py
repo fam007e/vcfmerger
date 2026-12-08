@@ -1,6 +1,8 @@
+"""Shared pytest fixtures."""
+
 import pytest
 
-from merge_script import VCFMerger
+from vcf_merger import VCFMerger
 
 
 @pytest.fixture

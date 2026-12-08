@@ -5,6 +5,10 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -29,7 +33,7 @@ jobs:
         run: ruff check .
 
       - name: Run Mypy
-        run: mypy -m merge_script
+        run: mypy vcf_merger.py
 
       - name: Run Pylint
-        run: pylint merge_script.py
+        run: pylint vcf_merger.py tests/*.py
