@@ -45,8 +45,8 @@ This section guides you through submitting an enhancement suggestion, including 
 
 ```bash
 # Clone the repository
-git clone https://github.com/fam007e/VCFmerger.git
-cd VCFmerger
+git clone https://github.com/fam007e/vcfmerger.git
+cd vcfmerger
 
 # Install in development mode with dev dependencies
 pip install -e .[dev]

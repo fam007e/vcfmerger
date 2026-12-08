@@ -55,11 +55,11 @@ test = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fam007e/VCFmerger"
-Documentation = "https://github.com/fam007e/VCFmerger/blob/main/README.md"
-Repository = "https://github.com/fam007e/VCFmerger.git"
-"Bug Tracker" = "https://github.com/fam007e/VCFmerger/issues"
-Changelog = "https://github.com/fam007e/VCFmerger/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/fam007e/vcfmerger"
+Documentation = "https://github.com/fam007e/vcfmerger/blob/main/README.md"
+Repository = "https://github.com/fam007e/vcfmerger.git"
+"Bug Tracker" = "https://github.com/fam007e/vcfmerger/issues"
+Changelog = "https://github.com/fam007e/vcfmerger/blob/main/CHANGELOG.md"
 
 [project.scripts]
 vcf-merge = "vcf_merger:main"

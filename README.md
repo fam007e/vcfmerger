@@ -15,7 +15,7 @@ pip install vcf-merger
 Or run the single file directly:
 
 ```bash
-wget https://raw.githubusercontent.com/fam007e/VCFmerger/main/vcf_merger.py
+wget https://raw.githubusercontent.com/fam007e/vcfmerger/main/vcf_merger.py
 python3 vcf_merger.py merged.vcf a.vcf b.vcf
 ```
 
@@ -74,7 +74,7 @@ Input files are decoded from a BOM (UTF-8/16/32), else strict UTF-8, else Window
 ## Development
 
 ```bash
-git clone https://github.com/fam007e/VCFmerger.git && cd VCFmerger
+git clone https://github.com/fam007e/vcfmerger.git && cd vcfmerger
 pip install -e .[dev]
 pytest --cov=vcf_merger
 black --check . && ruff check . && mypy vcf_merger.py && pylint vcf_merger.py
